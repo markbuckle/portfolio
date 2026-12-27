@@ -21,7 +21,7 @@ function App() {
         <ScrollProgress />
         <div className="grain-overlay" aria-hidden="true" />
         <Sidebar isOpen={isSidebarOpen} setIsOpen={setIsSidebarOpen} />
-        <main className={`main-content ${isSidebarOpen ? 'sidebar-open' : ''}`}>
+        <main className="main-content">
           <section id="home"><Hero /></section>
           <section id="about"><About /></section>
           <section id="projects"><DesignWork /></section>

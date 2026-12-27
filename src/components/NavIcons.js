@@ -84,6 +84,17 @@ export const ContactIcon = () => (
   </NavIconBase>
 );
 
+/* The closed-state hamburger: three left-aligned lines, each shorter than the
+   one above. On hover they ripple top to bottom — each stretches out to the
+   full width and settles back (see .nav-icon-menu-* in App.css). */
+export const MenuIcon = () => (
+  <NavIconBase id="menu" label="Open navigation">
+    <path className="nav-icon-menu-top" d="M40 62 L160 62" />
+    <path className="nav-icon-menu-mid" d="M40 100 L140 100" />
+    <path className="nav-icon-menu-bot" d="M40 138 L90 138" />
+  </NavIconBase>
+);
+
 /* Mobile close control, shown in place of the desktop chevron. It is the
    hamburger's own three lines held in their "open" shape — the outer two
    crossed into an X, the middle one collapsed — and on hover or tap they relax

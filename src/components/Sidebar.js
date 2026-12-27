@@ -3,10 +3,10 @@ import { motion } from 'framer-motion';
 // Sidebar headshot is hidden for now — restore this with the markup below.
 // import headshotImg from '../assets/img/headshot.jpg';
 import { HashLink as Link } from 'react-router-hash-link';
-import { FileDown, Menu } from 'lucide-react';
+import { FileDown } from 'lucide-react';
 import chevronRightIcon from '../assets/icons/nav/chevron-right.svg';
 import chevronLeftIcon from '../assets/icons/nav/chevron-left.svg';
-import { HomeIcon, AboutIcon, ProjectsIcon, SkillsIcon, ContactIcon, BurgerIcon } from './NavIcons';
+import { HomeIcon, AboutIcon, ProjectsIcon, SkillsIcon, ContactIcon, BurgerIcon, MenuIcon } from './NavIcons';
 
 const navItems = [
   { icon: <HomeIcon />, name: 'Home', to: '#home' },
@@ -36,7 +36,14 @@ const SidebarItem = ({ icon, name, to, isOpen, onNavigate }) => (
 
 export const Sidebar = ({ isOpen, setIsOpen }) => {
   const isMobile = () => window.matchMedia('(max-width: 768px)').matches;
-  // On phones the panel just appears/disappears — no width tween or slide.
+
+  // Three states. Hidden: only the hamburger tile shows. Shown + !isOpen: the
+  // icons-only rail (desktop). Shown + isOpen: the expanded panel. Phones skip
+  // the rail — a strip of bare icons in the middle of a phone screen reads as
+  // broken — so there the hamburger opens straight to the full menu.
+  const [shown, setShown] = useState(false);
+
+  // Rail <-> expanded tweens the width; phones have nothing to tween.
   const duration = isMobile() ? 0 : 0.3;
   const variants = {
     open: { width: 'var(--sidebar-width-open)', transition: { duration, ease: 'easeInOut' } },
@@ -49,67 +56,90 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
   useEffect(() => () => clearTimeout(closeTimer.current), []);
   const CLOSE_DELAY = 750;
 
-  // Matches the mobile-menu-out animation length in App.css.
+  // Matches the menu-out animation length in App.css.
   const FADE_MS = 300;
   const [closing, setClosing] = useState(false);
-  useEffect(() => { if (!isOpen) setClosing(false); }, [isOpen]);
 
-  // Fade out first, then unmount/close once the fade has finished.
-  const fadeClose = (delay) => {
+  const show = () => {
+    clearTimeout(closeTimer.current);
+    setClosing(false);
+    setIsOpen(isMobile());
+    setShown(true);
+  };
+
+  // Shrink back into the hamburger first, then unmount once that's finished.
+  const hide = (delay = 0) => {
     clearTimeout(closeTimer.current);
     closeTimer.current = setTimeout(() => {
       setClosing(true);
-      closeTimer.current = setTimeout(() => setIsOpen(false), FADE_MS);
+      closeTimer.current = setTimeout(() => {
+        setShown(false);
+        setClosing(false);
+        setIsOpen(false);
+      }, FADE_MS);
     }, delay);
   };
 
-  const closeOnMobile = () => {
-    if (isMobile()) fadeClose(CLOSE_DELAY);
+  // On phones the menu covers the page, so picking a section closes it. On
+  // desktop the rail/panel stays put until the X is pressed.
+  const closeOnNavigate = () => {
+    if (isMobile()) hide(CLOSE_DELAY);
   };
 
-  const handleToggle = () => {
-    if (isOpen && isMobile()) fadeClose(CLOSE_DELAY);
-    else setIsOpen(!isOpen);
-  };
+  // Escape closes the menu back to the hamburger.
+  useEffect(() => {
+    if (!shown) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') hide(0); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [shown]);
 
-  const handleBackdrop = () => {
-    if (isMobile()) fadeClose(0);
-    else setIsOpen(false);
-  };
+  const visible = shown && !closing;
 
   return (
     <>
-    {!isOpen && (
-      <button
-        className="mobile-toggle"
-        onClick={() => setIsOpen(true)}
-        aria-label="Open navigation"
-        aria-expanded={false}
-      >
-        <Menu size={20} />
-      </button>
+    {/* One tile, two jobs: the hamburger opens the menu, and while the menu is
+        out it turns into the X that puts it away again. */}
+    <button
+      className={`menu-toggle${visible ? ' is-active' : ''}`}
+      onClick={visible ? () => hide(0) : show}
+      aria-label={visible ? 'Close navigation' : 'Open navigation'}
+      aria-expanded={visible}
+    >
+      {visible ? <BurgerIcon /> : <MenuIcon />}
+    </button>
+    {shown && (
+      <div className={`sidebar-backdrop${closing ? ' is-closing' : ''}`} onClick={() => hide(0)} aria-hidden="true" />
     )}
-    {isOpen && <div className={`sidebar-backdrop${closing ? ' is-closing' : ''}`} onClick={handleBackdrop} aria-hidden="true" />}
+    {shown && (
     <motion.div
       className={`sidebar-container${closing ? ' is-closing' : ''}`}
       data-state={isOpen ? 'open' : 'closed'}
-      initial="closed"
+      initial={false}
       animate={isOpen ? 'open' : 'closed'}
       variants={variants}
     >
       <div className="sidebar">
-        {/* Toggle — pinned top */}
-        <div className="sidebar-toggle" onClick={handleToggle}>
+        {/* Travelling green edge light (App.css: "Travelling edge light"). */}
+        <span className="sidebar-light" aria-hidden="true">
+          <span className="sidebar-light-ring" />
+        </span>
+        {/* Expand / collapse — pinned top. Desktop only (hidden on phones). */}
+        <button
+          type="button"
+          className="sidebar-toggle"
+          onClick={() => setIsOpen(!isOpen)}
+          aria-label={isOpen ? 'Collapse navigation' : 'Expand navigation'}
+          aria-expanded={isOpen}
+        >
           <img
             className="toggle-chevron"
             src={isOpen ? chevronLeftIcon : chevronRightIcon}
-            alt={isOpen ? 'Collapse' : 'Expand'}
+            alt=""
             width={18}
             height={18}
           />
-          {/* Phones only (see App.css): the open hamburger replaces the chevron. */}
-          <BurgerIcon />
-        </div>
+        </button>
 
         {/* Center group — nav, vertically centered */}
         <div className="sidebar-center">
@@ -128,7 +158,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
           {/* Nav links */}
           <nav className="sidebar-nav">
             {navItems.map((item) => (
-              <SidebarItem key={item.name} {...item} isOpen={isOpen} onNavigate={closeOnMobile} />
+              <SidebarItem key={item.name} {...item} isOpen={isOpen} onNavigate={closeOnNavigate} />
             ))}
           </nav>
         </div>
@@ -153,6 +183,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
         </div>
       </div>
     </motion.div>
+    )}
     </>
   );
 };
