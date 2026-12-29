@@ -2354,6 +2354,111 @@ section {
   text-align: center;
 }
 
+/* Projects (desktop): the tab bar and the case study card share one width,
+   so the pill bar sits exactly over the card. The tabs carry slightly less
+   padding than the shared default and share out whatever room is left, so
+   the bar fills the width without spilling past it. */
+@media (min-width: 769px) {
+  :root {
+    --projects-width: min(700px, 100%);
+  }
+
+  .skills-toggle-track--projects {
+    display: flex;
+    width: var(--projects-width);
+    margin: 0 auto;
+  }
+
+  .skills-toggle-track--projects .skills-toggle-btn {
+    flex: 1 1 auto;
+    padding: 8px 14px;
+  }
+
+  .case-studies {
+    max-width: none;
+    width: var(--projects-width);
+  }
+}
+
+/* Projects (phones): a dropdown pill that shows the current project and
+   opens the vertical tab list beneath it. Styled as the tab track with the
+   active pill sitting in it, so folded and unfolded read as the same control.
+   Hidden on desktop, where the tab bar is always out. */
+.projects-dropdown {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .projects-dropdown {
+    display: block;
+    width: 100%;
+    padding: 4px;
+    background: #080808;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 9999px;
+    cursor: pointer;
+  }
+
+  .projects-dropdown-pill {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 11px 16px;
+    border-radius: 9999px;
+    border: 0.75px solid rgba(214, 214, 214, 0.85);
+    background: linear-gradient(180deg, #585858 0%, #2f2f2f 45%, #181818 100%);
+  }
+
+  .projects-dropdown-label {
+    font-family: var(--font-sans);
+    font-size: 0.9rem;
+    font-weight: 500;
+    background: linear-gradient(180deg, #7dffd6 0%, #00e5a0 42%, #00a874 72%, #00593a 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .projects-dropdown-chevron {
+    position: absolute;
+    right: 16px;
+    color: var(--text-secondary);
+    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .projects-dropdown.is-open .projects-dropdown-chevron {
+    transform: rotate(180deg);
+  }
+
+  .projects-dropdown:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+
+  .skills-toggle-track--projects:not(.is-open) {
+    display: none;
+  }
+
+  /* The current project already sits in the dropdown pill, so the open list
+     shows only the others, in their usual order — and with no active row
+     there's nothing for the sliding pill to mark. */
+  .skills-toggle-track--projects .skills-toggle-btn--active,
+  .skills-toggle-track--projects .skills-toggle-svg {
+    display: none;
+  }
+
+  .skills-toggle-track--projects.is-open {
+    margin-top: 0.5rem;
+    animation: projects-menu-in 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  @keyframes projects-menu-in {
+    from { opacity: 0; transform: translateY(-6px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+}
+
 .skills-toggle-outer::-webkit-scrollbar {
   display: none;
 }
@@ -3695,13 +3800,27 @@ textarea {
     text-align: center;
   }
 
-  /* Projects has five tabs: let them share the track width instead of
-     overflowing it */
+  /* Projects on phones: seven tabs won't share a row, so the list (opened
+     from the dropdown pill) runs vertically — one project per row, exactly
+     the card's width. The shared negative side margins are dropped so it
+     doesn't overhang the card. */
+  .skills-toggle-outer--projects {
+    margin-left: 0;
+    margin-right: 0;
+  }
+
+  .skills-toggle-track--projects {
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+    border-radius: 1.4rem;
+  }
+
   .skills-toggle-track--projects .skills-toggle-btn {
-    flex: 1 1 auto;
-    min-width: 0;
-    padding: 9px 6px;
-    font-size: 0.72rem;
+    flex: 0 0 auto;
+    width: 100%;
+    padding: 11px 16px;
+    font-size: 0.9rem;
     letter-spacing: 0;
   }
 
@@ -3714,9 +3833,3 @@ textarea {
   }
 }
 
-@media (max-width: 360px) {
-  .skills-toggle-track--projects .skills-toggle-btn {
-    padding: 8px 4px;
-    font-size: 0.66rem;
-  }
-}

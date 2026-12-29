@@ -1,12 +1,34 @@
-import React, { useState, useRef, useLayoutEffect } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ExternalLink, Github, Plus, Minus } from 'lucide-react';
+import { ExternalLink, Github, Plus, Minus, ChevronDown } from 'lucide-react';
 import { Tilt } from './Tilt';
 import { ScrollCue } from './ScrollCue';
 import { ScrollReveal } from './ScrollReveal';
 import { SpotlightTitle } from './SpotlightTitle';
 
 const caseStudies = [
+  {
+    id: 5,
+    // tag: 'Product Design · Front-End',
+    title: 'KaiHealth',
+    subtitle: 'Preventive Health Membership Platform',
+    description:
+      'A concept for a Canadian preventive-health membership offering 100+ lab tests a year and clinician-explained results. A landing page with animated 3D ribbons leads into a light and dark member dashboard that summarizes biomarker status at a glance, backed by a privacy-first architecture plan for keeping health data in Canada',
+    tools: ['Next.js', 'React', 'TypeScript', 'Tailwind CSS', 'Radix UI', 'Spline', 'Biome', 'Vercel', 'Claude Code'],
+    liveUrl: 'https://kaihealth.vercel.app/',
+    image: null,
+  },
+  {
+    id: 6,
+    // tag: 'UX Engineering · Design Systems',
+    title: 'HeyOrca',
+    subtitle: 'Social Media Dashboard Redesign',
+    description:
+      "A concept redesign of HeyOrca's marketing site and social media dashboard, built design-first on a tested component library. Features light, grey, and dark themes with an orca theme toggle, week, day, and grid content calendars with drag-to-reorder posts, and an assistant chat view, with WCAG 2.2 AA accessibility",
+    tools: ['Next.js', 'React', 'TypeScript', 'vanilla-extract', 'Radix UI', 'Storybook', 'Vitest', 'Testing Library', 'Playwright', 'axe-core', 'ESLint', 'GitHub Actions', 'Cloudflare Workers'],
+    liveUrl: 'https://heyorca.markbuckle92.workers.dev/',
+    image: null,
+  },
   {
     id: 4,
     // tag: 'Developer Tools · Full-Stack',
@@ -171,6 +193,26 @@ export const DesignWork = () => {
   const [indicator, setIndicator] = useState({ x: 0, y: 0, w: 0, h: 0 });
   const tabRefs = useRef({});
   const trackRef = useRef(null);
+  // Phones only: the vertical tab list folds away behind a dropdown pill
+  // showing the current project. Desktop CSS ignores this and always shows
+  // the tab bar.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef(null);
+
+  // Tapping outside the open list, or Escape, folds it back up.
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const onPointer = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) setMenuOpen(false);
+    };
+    const onKey = (e) => { if (e.key === 'Escape') setMenuOpen(false); };
+    document.addEventListener('pointerdown', onPointer);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onPointer);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [menuOpen]);
 
   useLayoutEffect(() => {
     const measure = () => {
@@ -179,6 +221,9 @@ export const DesignWork = () => {
       if (!btn || !track) return;
       const bRect = btn.getBoundingClientRect();
       const tRect = track.getBoundingClientRect();
+      // Folded away on phones (display: none) — keep the last position so the
+      // pill doesn't grow in from the corner when the list reopens.
+      if (!bRect.width) return;
       setIndicator({
         x: bRect.left - tRect.left,
         y: bRect.top - tRect.top,
@@ -192,7 +237,7 @@ export const DesignWork = () => {
     document.fonts?.ready.then(measure);
     window.addEventListener('resize', measure);
     return () => window.removeEventListener('resize', measure);
-  }, [activeId]);
+  }, [activeId, menuOpen]);
 
   const activeIndex = caseStudies.findIndex((s) => s.id === activeId);
   const activeStudy = caseStudies[activeIndex];
@@ -206,8 +251,27 @@ export const DesignWork = () => {
       </ScrollReveal>
 
       <div className="skills-toggle-wrapper">
-        <ScrollReveal className="skills-toggle-outer" delay={0.18}>
-          <div className="skills-toggle-track skills-toggle-track--projects" ref={trackRef} role="tablist">
+        <ScrollReveal className="skills-toggle-outer skills-toggle-outer--projects" delay={0.18}>
+          <div ref={menuRef}>
+          {/* Phones only (hidden on desktop in App.css). */}
+          <button
+            type="button"
+            className={`projects-dropdown${menuOpen ? ' is-open' : ''}`}
+            onClick={() => setMenuOpen((o) => !o)}
+            aria-expanded={menuOpen}
+            aria-controls="projects-tablist"
+          >
+            <span className="projects-dropdown-pill">
+              <span className="projects-dropdown-label">{activeStudy.title}</span>
+              <ChevronDown className="projects-dropdown-chevron" size={16} strokeWidth={2} aria-hidden="true" />
+            </span>
+          </button>
+          <div
+            id="projects-tablist"
+            className={`skills-toggle-track skills-toggle-track--projects${menuOpen ? ' is-open' : ''}`}
+            ref={trackRef}
+            role="tablist"
+          >
             <svg
               className="skills-toggle-svg"
               width="100%"
@@ -250,11 +314,12 @@ export const DesignWork = () => {
                 role="tab"
                 aria-selected={activeId === study.id}
                 className={`skills-toggle-btn${activeId === study.id ? ' skills-toggle-btn--active' : ''}`}
-                onClick={() => setActiveId(study.id)}
+                onClick={() => { setActiveId(study.id); setMenuOpen(false); }}
               >
                 {study.title}
               </button>
             ))}
+          </div>
           </div>
         </ScrollReveal>
 
