@@ -9,6 +9,23 @@
    for what amounts to a single authenticated POST. */
 
 const RESEND_ENDPOINT = 'https://api.resend.com/emails';
+const TURNSTILE_VERIFY = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
+
+// Ask Cloudflare whether the browser's one-use Turnstile token is genuine.
+async function verifyTurnstile(token, secret) {
+  try {
+    const res = await fetch(TURNSTILE_VERIFY, {
+      method: 'POST',
+      body: new URLSearchParams({ secret, response: token }),
+    });
+    const data = await res.json();
+    if (!data.success) console.error('Turnstile rejected the token:', data['error-codes']);
+    return data.success === true;
+  } catch (err) {
+    console.error('Turnstile verification failed:', err);
+    return false;
+  }
+}
 
 const MAX_LENGTH = { name: 100, email: 200, message: 5000 };
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -32,16 +49,15 @@ export async function onRequest({ request, env }) {
     return json({ error: 'Method not allowed.' }, 405, { Allow: 'POST' });
   }
 
-  if (!env.RESEND_API_KEY) {
-    console.error('RESEND_API_KEY is missing from the environment.');
+  /* All config comes from the environment (.dev.vars locally, the project's
+     variables in production) — none of it lives in the source. Resend's shared
+     sender (onboarding@resend.dev) only delivers to the account owner's own
+     address; verify a domain and change CONTACT_FROM to reach anyone. */
+  const { RESEND_API_KEY, TURNSTILE_SECRET_KEY, CONTACT_FROM: from, CONTACT_TO: to } = env;
+  if (!RESEND_API_KEY || !TURNSTILE_SECRET_KEY || !from || !to) {
+    console.error('Contact form env vars missing: need RESEND_API_KEY, TURNSTILE_SECRET_KEY, CONTACT_FROM, CONTACT_TO.');
     return json({ error: 'Email is not configured.' }, 500);
   }
-
-  /* Resend's shared sender needs no DNS setup, but only ever delivers to the
-     Resend account owner's own address. Once a domain is verified, set
-     CONTACT_FROM to an address on it to reach anyone. */
-  const from = env.CONTACT_FROM || 'Portfolio <onboarding@resend.dev>';
-  const to = env.CONTACT_TO || 'markbuckle92@gmail.com';
 
   // Malformed JSON rejects rather than throwing past the validation below.
   const body = await request.json().catch(() => null);
@@ -49,6 +65,14 @@ export async function onRequest({ request, env }) {
   const name = readField(body, 'name');
   const email = readField(body, 'email');
   const message = readField(body, 'message');
+  const token = readField(body, 'turnstileToken');
+
+  if (!token) {
+    return json({ error: 'Please complete the verification check.' }, 400);
+  }
+  if (!(await verifyTurnstile(token, TURNSTILE_SECRET_KEY))) {
+    return json({ error: 'Verification failed. Please try again.' }, 403);
+  }
 
   if (!name || !email || !message) {
     return json({ error: 'Name, email, and message are all required.' }, 400);
@@ -68,7 +92,7 @@ export async function onRequest({ request, env }) {
     const response = await fetch(RESEND_ENDPOINT, {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${env.RESEND_API_KEY}`,
+        Authorization: `Bearer ${RESEND_API_KEY}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({

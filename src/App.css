@@ -2739,6 +2739,17 @@ section {
   max-width: 420px;
 }
 
+/* Turnstile box. It's usually empty (interaction-only), but as a flex item it
+   would still claim a 1rem gap; the negative margin cancels that, and while a
+   challenge is showing the box's own height pushes the button down. */
+.contact-turnstile {
+  margin-top: -1rem;
+}
+
+.contact-turnstile:not(:empty) iframe {
+  margin-top: 1rem;
+}
+
 .contact-form input,
 .contact-form textarea {
   width: 100%;

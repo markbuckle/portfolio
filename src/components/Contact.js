@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { RotateCcw } from 'lucide-react';
 import { ReactComponent as GithubIcon } from '../assets/icons/social/github.svg';
@@ -7,9 +7,56 @@ import { ReactComponent as LinkedinIcon } from '../assets/icons/social/linkedin.
 import { EnvelopeSpline } from './EnvelopeSpline';
 import { ScrollReveal } from './ScrollReveal';
 
+/* Cloudflare Turnstile. The site key comes from /api/config (env vars, never
+   the source); the secret is only used server-side in functions/api/contact.js.
+   The script is loaded once, on first use — StrictMode's double mount in dev
+   would otherwise add it twice. */
+let turnstileScript;
+const loadTurnstile = () =>
+  (turnstileScript ||= new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+    script.onload = resolve;
+    script.onerror = reject;
+    document.head.appendChild(script);
+  }));
+
 export const Contact = () => {
   const [formData, setFormData] = useState({ name: '', email: '', message: '' });
   const [status, setStatus] = useState('');
+  const [errorText, setErrorText] = useState('');
+
+  // Tokens are single-use, so the widget is reset after every attempt.
+  const turnstileRef = useRef(null);
+  const widgetIdRef = useRef(null);
+  const [turnstileToken, setTurnstileToken] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([fetch('/api/config').then((res) => res.json()), loadTurnstile()])
+      .then(([{ turnstileSiteKey }]) => {
+        if (cancelled) return;
+        widgetIdRef.current = window.turnstile.render(turnstileRef.current, {
+          sitekey: turnstileSiteKey,
+          theme: 'dark',
+          size: 'flexible',
+          appearance: 'interaction-only', // invisible unless a challenge is needed
+          callback: setTurnstileToken,
+          'expired-callback': () => setTurnstileToken(''),
+        });
+      })
+      .catch((err) => console.error('Turnstile failed to load:', err));
+    return () => {
+      cancelled = true;
+      if (widgetIdRef.current != null) window.turnstile.remove(widgetIdRef.current);
+      widgetIdRef.current = null;
+    };
+  }, []);
+
+  const resetTurnstile = () => {
+    setTurnstileToken('');
+    if (widgetIdRef.current != null) window.turnstile?.reset(widgetIdRef.current);
+  };
 
   const isSending = status === 'sending';
   const isSent = status === 'success';
@@ -35,6 +82,11 @@ export const Contact = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (isSending) return; // a second submit mid-send would post twice
+    if (!turnstileToken) {
+      setErrorText('Still checking you\'re not a bot. Give it a second and try again.');
+      setStatus('error');
+      return;
+    }
     /* Driven by status rather than a one-shot fire(): the trace has to keep
        looping for as long as the request is in flight, which is a duration
        nothing knows up front. */
@@ -45,7 +97,7 @@ export const Contact = () => {
       const response = await fetch('/api/contact', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({ ...formData, turnstileToken }),
       });
       /* fetch only rejects on network failure — a 400 or 500 still resolves,
          and would otherwise fall through and report success. */
@@ -57,7 +109,10 @@ export const Contact = () => {
       setFormData({ name: '', email: '', message: '' });
     } catch (err) {
       console.error('Contact form error:', err);
+      setErrorText('Something went wrong. Please try again.');
       setStatus('error');
+    } finally {
+      resetTurnstile();
     }
   };
 
@@ -121,6 +176,7 @@ export const Contact = () => {
             onChange={handleChange}
             required
           />
+          <div ref={turnstileRef} className="contact-turnstile" />
           <div className="contact-submit-row">
             <button
               type="submit"
@@ -160,7 +216,7 @@ export const Contact = () => {
           {/* The sending indicator lives inside the button now — see the
               spinner and label above. */}
           {status === 'success' && <p style={{ color: 'var(--accent)', fontSize: '0.85rem', marginTop: '0.5rem' }}>I'll get back to you soon.</p>}
-          {status === 'error' && <p style={{ color: '#ff6b6b', fontSize: '0.85rem', marginTop: '0.5rem' }}>Something went wrong. Please try again.</p>}
+          {status === 'error' && <p style={{ color: '#ff6b6b', fontSize: '0.85rem', marginTop: '0.5rem' }}>{errorText}</p>}
         </form>
       </div>
     </div>
